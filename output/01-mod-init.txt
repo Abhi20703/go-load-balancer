@@ -1,0 +1,5 @@
+go: creating new go.mod: module lb
+
+module lb
+
+go 1.26.2

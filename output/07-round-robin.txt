@@ -1,0 +1,4 @@
+requests 1530 in 5.153s (297/s)
+ok 1530 · failed 0
+by backend: a 510 · b 510 · c 510
+latency p50 590µs · p99 304ms · max 307ms

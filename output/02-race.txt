@@ -1,0 +1,8 @@
+3 race reports
+WARNING: DATA RACE
+Read at 0x00c00007e2d8 by goroutine 17:
+  main.(*Pool).pick()
+      /home/you/lb/main.go:39 +0x77
+  main.(*Pool).ServeHTTP()
+      /home/you/lb/main.go:45 +0x102
+  net/http.serverHandler.ServeHTTP()

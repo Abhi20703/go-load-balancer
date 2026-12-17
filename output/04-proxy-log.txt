@@ -1,0 +1,3 @@
+http: proxy error: dial tcp 127.0.0.1:9002: connect: connection refused
+http: proxy error: dial tcp 127.0.0.1:9002: connect: connection refused
+... 1000 lines like this

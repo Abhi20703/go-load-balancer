@@ -1,0 +1,9 @@
+=== RUN   TestRequestsAreSpreadEvenly
+--- PASS: TestRequestsAreSpreadEvenly (0.02s)
+=== RUN   TestDeadBackendIsRetried
+2026/11/07 16:47:47 127.0.0.1:39239 failed: dial tcp 127.0.0.1:39239: connect: connection refused
+--- PASS: TestDeadBackendIsRetried (0.02s)
+=== RUN   TestAllDownIs503
+--- PASS: TestAllDownIs503 (0.00s)
+PASS
+ok  	lb/lb	1.069s

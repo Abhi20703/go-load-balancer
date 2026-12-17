@@ -1,0 +1,4 @@
+load balancer on localhost:8080
+shutting down: finishing the requests in flight
+stopped
+(exit status 0)

@@ -1,0 +1,9 @@
+requests 3000 in 1.01s (2970/s)
+ok 2990 · failed 10
+by backend: a 1492 · b 1498
+failures: 502 Bad Gateway 10
+latency p50 3ms · p99 12ms · max 1.01s
+
+a served 1492
+b served 1498
+c served 10

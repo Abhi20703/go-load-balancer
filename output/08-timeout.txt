@@ -1,0 +1,4 @@
+requests 46466 in 6.722s (6912/s)
+ok 46466 · failed 0
+by backend: a 23569 · b 22897
+latency p50 3ms · p99 10ms · max 1.018s

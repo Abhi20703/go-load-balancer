@@ -1,0 +1,5 @@
+requests 30 in 202ms (149/s)
+ok 0 · failed 30
+by backend: none
+failures: connection closed 30
+latency p50 201ms · p99 202ms · max 202ms

@@ -1,0 +1,4 @@
+requests 52005 in 6.278s (8284/s)
+ok 52005 · failed 0
+by backend: a 42873 · b 8864 · c 268
+latency p50 2ms · p99 7ms · max 308ms

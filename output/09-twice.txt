@@ -1,0 +1,8 @@
+requests 3000 in 1.011s (2969/s)
+ok 3000 · failed 0
+by backend: a 1515 · b 1485
+latency p50 2ms · p99 8ms · max 1.006s
+
+a served 1515
+b served 1485
+c served 10

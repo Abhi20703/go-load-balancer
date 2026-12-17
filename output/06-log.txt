@@ -1,0 +1,2 @@
+12 requests reached b after it died, and were retried
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused

@@ -1,0 +1,5 @@
+requests 50273 in 6.003s (8374/s)
+ok 45600 · failed 4673
+by backend: a 19932 · b 5735 · c 19933
+failures: 502 Bad Gateway 4673
+latency p50 3ms · p99 10ms · max 26ms

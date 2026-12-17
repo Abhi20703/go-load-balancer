@@ -1,0 +1,7 @@
+# Go build output
+/lb/lb
+/backend/backend
+/tools/load/load
+*.test
+*.out
+.idea

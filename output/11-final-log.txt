@@ -1,0 +1,11 @@
+load balancer on localhost:8080
+localhost:9001 is up
+localhost:9002 is up
+localhost:9003 is up
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused
+localhost:9002 failed: dial tcp 127.0.0.1:9002: connect: connection refused

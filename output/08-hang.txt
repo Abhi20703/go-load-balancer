@@ -1,0 +1,5 @@
+requests 40928 in 10.017s (4086/s)
+ok 40918 · failed 10
+by backend: a 20728 · b 20190
+failures: timeout 10
+latency p50 3ms · p99 9ms · max 10.001s

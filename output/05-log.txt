@@ -1,0 +1,6 @@
+load balancer on localhost:8080
+localhost:9001 is up
+localhost:9002 is up
+localhost:9003 is up
+localhost:9002 is down
+(and 4673 proxy errors)

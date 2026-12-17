@@ -1,0 +1,3 @@
+requests 30000 in 3.029s (9904/s)
+latency p50 4ms · p99 15ms · max 34ms
+connections closed and left in TIME_WAIT: 0
