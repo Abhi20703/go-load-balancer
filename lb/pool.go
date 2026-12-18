@@ -6,7 +6,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"time"
 )
 
 // Pool owns the backends and hands every request to its Balancer.
@@ -26,7 +25,7 @@ func newPool(backends []*Backend, strategy func([]*Backend) Balancer) *Pool {
 }
 
 func (p *Pool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	b := p.balancer.Pick(r)
+	b := p.pick(r)
 	if b == nil {
 		http.Error(w, "no backend available", http.StatusServiceUnavailable)
 		return
@@ -36,57 +35,62 @@ func (p *Pool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b.Proxy.ServeHTTP(w, r)
 }
 
-// retriedKey marks a request that has already been tried once on another backend.
-type retriedKey struct{}
+// pick asks the balancer for a backend and claims the right to send to it.
+// A backend whose circuit is open past its cooldown lets one request through
+// as a trial; if another request has just taken that place, ask again.
+func (p *Pool) pick(r *http.Request) *Backend {
+	for range len(p.backends) {
+		b := p.balancer.Pick(r)
+		if b == nil {
+			return nil
+		}
+		if b.breaker.tryAcquire() {
+			return b
+		}
+	}
+	return nil
+}
 
-// failed handles a request that could not reach b: mark b down at once,
-// and try the request one more time on the next backend.
+// retriedFrom is the context key under which a retried request remembers the
+// backend that just failed it. Its presence also means the request has already
+// been retried once, and must not be retried again.
+type retriedFrom struct{}
+
+// excluded returns the backend that a retried request must not go to again,
+// or nil for a first attempt. Balancers call it so the retry lands elsewhere
+// even before the failed backend's circuit has opened.
+func excluded(r *http.Request) *Backend {
+	if r == nil {
+		return nil
+	}
+	b, _ := r.Context().Value(retriedFrom{}).(*Backend)
+	return b
+}
+
+// failed handles a request that got no answer from b: count the failure
+// against b's circuit breaker, and try the request one more time on another
+// backend when that is safe.
 func (p *Pool) failed(b *Backend) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
+		if r.Context().Err() != nil || errors.Is(err, context.Canceled) {
+			// The client hung up. That says nothing about the backend, so it is
+			// not a failure, and a trial request is given back.
+			b.breaker.release()
+			return
+		}
 		log.Printf("%s failed: %v", b.URL.Host, err)
-		b.alive.Store(false)
+		b.breaker.failure()
 		// Retry only when the request never reached the backend: the connection
-		// could not be made at all (a "dial" error). After a timeout, the backend
+		// could not even be opened (a "dial" error). After a timeout, the backend
 		// may still be doing the work, and a retry would do it twice.
-		// Checking for a dial error, not syscall.ECONNREFUSED, works on Windows too,
-		// where a refused connection is reported as "connectex", not ECONNREFUSED.
+		// Checking for a dial error, not syscall.ECONNREFUSED, works on Windows too.
 		var opErr *net.OpError
 		neverReached := errors.As(err, &opErr) && opErr.Op == "dial"
-		if !neverReached || r.Context().Value(retriedKey{}) != nil {
+		if !neverReached || r.Context().Value(retriedFrom{}) != nil {
 			http.Error(w, "bad gateway", http.StatusBadGateway)
 			return
 		}
-		ctx := context.WithValue(r.Context(), retriedKey{}, true)
+		ctx := context.WithValue(r.Context(), retriedFrom{}, b)
 		p.ServeHTTP(w, r.WithContext(ctx))
 	}
-}
-
-// healthCheck asks every backend GET /health, now and then every interval.
-func (p *Pool) healthCheck(interval time.Duration) {
-	client := &http.Client{Timeout: time.Second}
-	for {
-		for _, b := range p.backends {
-			ok := isHealthy(client, b)
-			if b.alive.Swap(ok) != ok {
-				log.Printf("%s is %s", b.URL.Host, upOrDown(ok))
-			}
-		}
-		time.Sleep(interval)
-	}
-}
-
-func isHealthy(client *http.Client, b *Backend) bool {
-	resp, err := client.Get(b.URL.String() + "/health")
-	if err != nil {
-		return false
-	}
-	resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
-}
-
-func upOrDown(ok bool) string {
-	if ok {
-		return "up"
-	}
-	return "down"
 }

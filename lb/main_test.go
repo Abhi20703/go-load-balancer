@@ -83,8 +83,9 @@ func TestDeadBackendIsRetried(t *testing.T) {
 					t.Fatalf("request %d: status %d, %q", i, code, body)
 				}
 			}
-			if pool.backends[1].alive.Load() {
-				t.Error("b refused a connection, but it is still marked alive")
+			// Five refused connections in a row open b's circuit (the default).
+			if got := pool.backends[1].breaker.current(); got != circuitOpen {
+				t.Errorf("b refused every connection, but its circuit is %v", got)
 			}
 		})
 	}

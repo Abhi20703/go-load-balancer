@@ -19,11 +19,23 @@ func main() {
 	var (
 		addr     = flag.String("addr", "localhost:8080", "address to listen on")
 		strategy = flag.String("strategy", "least-conn", "round-robin, least-conn, p2c, weighted or hash")
+		interval = flag.Duration("health-interval", 2*time.Second, "time between health checks")
+		fall     = flag.Int("fall", 3, "failed health checks in a row before a backend is marked down")
+		rise     = flag.Int("rise", 2, "passed health checks in a row before a backend is marked up")
+		failures = flag.Int("breaker-failures", defaultBreakerFailures, "failed requests in a row before a backend's circuit opens")
+		cooldown = flag.Duration("breaker-cooldown", defaultBreakerCooldown, "how long an open circuit sends no requests, before one trial request")
 		list     = flag.String("backends",
 			"http://localhost:9001,http://localhost:9002,http://localhost:9003",
 			"comma-separated backend URLs; add =N for a weight, e.g. http://localhost:9001=3")
 	)
 	flag.Parse()
+
+	if *fall < 1 || *rise < 1 || *interval <= 0 {
+		log.Fatal("-fall and -rise must be 1 or more, and -health-interval must be positive")
+	}
+	if *failures < 1 || *cooldown <= 0 {
+		log.Fatal("-breaker-failures must be 1 or more, and -breaker-cooldown must be positive")
+	}
 
 	mk, ok := strategies[*strategy]
 	if !ok {
@@ -42,11 +54,12 @@ func main() {
 		}
 		b := newBackend(raw)
 		b.Weight = weight
+		b.setBreaker(*failures, *cooldown)
 		backends = append(backends, b)
 	}
 
 	pool := newPool(backends, mk)
-	go pool.healthCheck(2 * time.Second)
+	go newHealthChecker(pool, *fall, *rise).run(*interval)
 
 	srv := &http.Server{Addr: *addr, Handler: pool}
 	go func() {
