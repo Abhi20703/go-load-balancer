@@ -39,16 +39,22 @@ func NewConsistentHash(backends []*Backend, replicas int, key func(*http.Request
 }
 
 func (c *ConsistentHash) Pick(r *http.Request) *Backend {
-	return c.Get(c.key(r))
+	return c.get(c.key(r), excluded(r))
 }
 
 // Get returns the backend that owns key. If that backend is down, it walks
 // clockwise to the next alive one, so only the dead backend's keys move.
 func (c *ConsistentHash) Get(key string) *Backend {
+	return c.get(key, nil)
+}
+
+// get is Get, but also steps past skip: the backend a retried request has just
+// failed on, which must not be tried again.
+func (c *ConsistentHash) get(key string, skip *Backend) *Backend {
 	h := hash64(key)
 	start := sort.Search(len(c.ring), func(i int) bool { return c.ring[i].hash >= h })
 	for i := range len(c.ring) {
-		if p := c.ring[(start+i)%len(c.ring)]; p.b.alive.Load() {
+		if p := c.ring[(start+i)%len(c.ring)]; p.b != skip && p.b.usable() {
 			return p.b
 		}
 	}

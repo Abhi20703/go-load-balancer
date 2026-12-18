@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fakeBackends makes n alive backends that are never contacted: these tests
@@ -70,6 +72,72 @@ func TestPickIsSafeUnderConcurrency(t *testing.T) {
 				}()
 			}
 			wg.Wait()
+		})
+	}
+}
+
+// A backend whose circuit is open gets no requests, whatever the strategy.
+func TestPickSkipsBackendsWithAnOpenCircuit(t *testing.T) {
+	for name, mk := range strategies {
+		t.Run(name, func(t *testing.T) {
+			bs := fakeBackends(3)
+			clk := newFakeClock() // frozen, so the cooldown never ends
+			bs[0].breaker = newBreaker("a", 2, time.Minute)
+			bs[0].breaker.now = clk.Now
+			bs[0].breaker.failure()
+			bs[0].breaker.failure()
+			if bs[0].breaker.current() != circuitOpen {
+				t.Fatal("circuit should be open")
+			}
+			bal := mk(bs)
+			for i := range 300 {
+				r := httptest.NewRequest("GET", "/", nil)
+				r.RemoteAddr = fmt.Sprintf("10.0.0.%d:1", i%250)
+				if b := bal.Pick(r); b == bs[0] || b == nil {
+					t.Fatalf("pick %d returned %v, want a backend with a closed circuit", i, b)
+				}
+			}
+		})
+	}
+}
+
+// A retried request must not go back to the backend that just failed it,
+// even when that backend's circuit is still closed.
+func TestPickSkipsTheBackendARetryFailedOn(t *testing.T) {
+	for name, mk := range strategies {
+		t.Run(name, func(t *testing.T) {
+			bs := fakeBackends(3)
+			bal := mk(bs)
+			for i := range 300 {
+				r := httptest.NewRequest("GET", "/", nil)
+				r.RemoteAddr = fmt.Sprintf("10.0.0.%d:1", i%250)
+				failed := bs[i%3]
+				r = r.WithContext(context.WithValue(r.Context(), retriedFrom{}, failed))
+				if b := bal.Pick(r); b == failed || b == nil {
+					t.Fatalf("pick %d returned %v, want a backend other than %s", i, b, failed.URL.Host)
+				}
+			}
+		})
+	}
+}
+
+// When one backend is down, the survivors must split its traffic evenly.
+// Regression test: the backend right after the dead one used to get a double
+// share (1000 / 0 / 2000 in the load test instead of 1500 / 0 / 1500).
+func TestDeadBackendShareIsSplitEvenly(t *testing.T) {
+	for _, name := range []string{"round-robin", "least-conn"} {
+		t.Run(name, func(t *testing.T) {
+			bs := fakeBackends(3)
+			bs[1].alive.Store(false)
+			bal := strategies[name](bs)
+			r := httptest.NewRequest("GET", "/", nil)
+			got := map[*Backend]int{}
+			for range 300 {
+				got[bal.Pick(r)]++
+			}
+			if got[bs[0]] != 150 || got[bs[1]] != 0 || got[bs[2]] != 150 {
+				t.Errorf("a=%d b=%d c=%d, want 150 / 0 / 150", got[bs[0]], got[bs[1]], got[bs[2]])
+			}
 		})
 	}
 }
